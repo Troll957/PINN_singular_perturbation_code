@@ -1,90 +1,62 @@
-# 消融：权重指数 p（Case 3，ε = 10⁻⁶）
+# 补充实验：邻域数、层占比与评价网格
 
-本目录存放"权重指数 p"消融实验的脚本与结果，属于论文第 3 章的补充实验。
-
-## 依赖
+本目录存放论文第 3 章用到的补充实验脚本与结果记录。
 
 求解器在 `../case2/spp_pinn/`，脚本通过相对路径导入，无需额外安装。
 
-`spp_pinn/nd.py` 相对早期版本增加了：
+## 脚本
 
-1. 配置字段 `weight_power: float = 1.0`
-2. 函数 `_apply_weight_power(V, power, measure)`
+| 脚本 | 作用 | 输出 |
+|---|---|---|
+| `run_k_sweep.py` | 近邻数 $k_{\mathrm{nn}}\in\{4,\dots,128\}$ 的敏感性，Case 3，3 种子 | `results_k/` |
+| `run_case2_k32.py` | Case 2 主表在 $k_{\mathrm{nn}}=32$ 下重跑（3 个 $\varepsilon$ × 2 臂） | `results_case2_k32/` |
+| `run_case3_k32.py` | Case 3 主表在 $k_{\mathrm{nn}}=32$ 下重跑（4 个 $\varepsilon$ × 2 臂） | `results_case3_k32/` |
+| `check_graded.py` | 单模型在均匀/层内分级网格上的最大误差，$n=61,121,241$ | 终端表 |
+| `check_case2_grid.py` | 同上，用于 Case 2 的两个入流面 | 终端表 |
+| `recompute_frac.py` | 从已保存的配点集重算层带占比 | 终端表 |
+| `make_case2_data.py` | 跑 Case 2 的 $\varepsilon=10^{-5}$ 自适应臂并保存场量，供 `../paper_figs/fig_case2_panels.py` 出图 | `data/*.npz` |
+| `make_case3_figs.py` | 由 `results_k/` 的模型生成 Case 3 的场量图 | `case3_figs/` |
+| `check_knn.py` | 检查 kNN 体积估计与精确 Voronoi 体积的偏差 | 终端表 |
+| `measure_drift.py` | 定理 1 的数值证据：固定网络、改变点集，看算术平均与体积加权的泛函值 | `drift.json` |
 
-权重定义：
+## 预算
 
-$$\omega_i=\frac{\lvert V_i\rvert^{p}}{\sum_j\lvert V_j\rvert^{p}}\cdot\lvert Q\rvert$$
-
-- `p=1`（默认）→ 恒等变换，即原来的体积权重，**已有结果逐位不变**
-- `p=0` → $\omega_i=\lvert Q\rvert/N$，即算术平均（与 `weighting="mean"` 数值等价，差 $3\times10^{-8}$）
-
-归一化到 $\sum_i\omega_i=\lvert Q\rvert$ 保证**不同 $p$ 的损失量级相同**，$\lambda_{ic},\lambda_{bc}$ 的标定不受影响，比较才干净。
-
-## 预算（与论文 Table 5 一致）
+`run_case2_k32.py` 与 `run_case3_k32.py` 与论文主表一致：
 
 | 参数 | 值 |
 |---|---|
-| problem | `moving`（Case 3，移动层 $s(t)=t$） |
-| eps | 1e-6 |
 | n_int0 / add / rounds | 4096 / 500 / 50 |
 | epochs_per_round | 8000 |
 | 最终内点 | 29,096 |
 | 总步数 | 408,000 |
-| eval_n | 61（61²×61 网格） |
 | 网络 | (64,64,64) tanh，Adam，lr=2e-3，cosine |
 
-## 两个设计
+`run_k_sweep.py` 另加 `--knn` 参数控制近邻数。
 
-### 设计一：2×2 因子
+## 结果记录
 
-|  | $p=0$（平均） | $p=1$（体积） |
-|---|---|---|
-| **均匀集** | vanilla PINN | uniform + volume |
-| **自适应集** | RAR + mean | full method |
-
-三种比较：竖着比（加权有没有用）、横着比（布点有没有用）、对角线（两者能否互替）。
-
-### 设计二：$p$ 扫描
-
-$p\in\{0,\,0.5,\,1,\,1.5,\,2\}$，两个臂都跑。
-
-**均匀集上五条曲线应当重合**——$\gamma_i$ 为常数时 $\omega_i\propto\gamma_i^{p}$ 全成正比，$p$ 不起作用。这是定理 2 的推论，也是最强的对照。
-
-## 运行
-
-```bash
-# 自适应臂（p 扫描，25 次）
-python run_pval_case3.py --device cuda --arms adaptive
-
-# 均匀集臂（25 次）
-python run_pval_case3.py --device cuda --arms uniform
-
-# 两个臂都跑（50 次）
-python run_pval_case3.py --device cuda --arms both
-
-# 断点续跑：已完成的自动跳过
-```
-
-## 输出
+`results_k/`、`results_case2_k32/`、`results_case3_k32/` 下每次运行一个目录，含
 
 ```
-results/<arm>_p<p>_s<seed>/
-  result.json   配置 + 逐轮 history + 标定的 w_ic/w_bc
-  points.npz    最终配点集
-  model.pt      网络权重
+result.json   配置 + 逐轮 history + 标定的 w_ic/w_bc
+points.npz    最终配点集
+model.pt      网络权重（未纳入版本控制，可由脚本重新生成）
 ```
 
-## 汇总
+网络权重不在仓库里：`.gitignore` 排除了 `*.pt`。要重画图时先用对应脚本重跑。
+
+## 汇总示例
 
 ```bash
 python - <<'PY'
 import json, glob, statistics as st
 from collections import defaultdict
 R = defaultdict(list)
-for f in glob.glob("results/*/result.json"):
-    d = json.load(open(f)); R[(d["arm"], d["power"])].append(d["final"])
+for f in glob.glob("results_k/*/result.json"):
+    d = json.load(open(f)); R[d["config"]["knn_neighbors"]].append(d["final"])
 for k in sorted(R):
-    v = R[k]; l2=[x["rel_l2"] for x in v]; mx=[x["max_err"] for x in v]
-    print(f'{k[0]:9s} p={k[1]:<4} n={len(v)}  rel_L2={st.mean(l2):.4e}  max={st.mean(mx):.4e}')
+    v = R[k]
+    l2 = st.median([x["rel_l2"] for x in v]); mx = st.median([x["max_err"] for x in v])
+    print(f'k={k:<4} n={len(v)}  rel_L2={l2:.4e}  max={mx:.4e}')
 PY
 ```

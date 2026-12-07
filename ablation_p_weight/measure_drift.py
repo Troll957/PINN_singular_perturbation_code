@@ -54,7 +54,7 @@ def sample_banded(rng, n, sigma):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="results/adaptive_p1_s0")
+    ap.add_argument("--model", default="results_k/k32_p1_s2")
     ap.add_argument("--n", type=int, default=20000)
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--out", default="drift_curve.json")
