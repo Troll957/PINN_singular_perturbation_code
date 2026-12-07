@@ -27,16 +27,19 @@ PINN_singular_perturbation_code/
 ├── case2/                    corner layer, two space dimensions
 ├── case3/                    layer moving in time
 ├── case4/                    non-rectangular spatial domain
-└── case5/                    inverse source problem
+├── case5/                    inverse source problem
+├── paper_figs/               scripts that produce the figures of the paper
+├── paper_data_2026-11-14/    archived results of the paper
+└── ablation_p_weight/        weight-power, neighbour-count and convergence studies
 ```
 
 | Folder | Problem | Space–time dimension | Collocation sets | Quadrature weights |
 |---|---|---|---|---|
 | `case1` | boundary layer at the inflow edge, at the outflow edge, and an interior layer at a turning point | $1+1$ | interior, initial line, two lateral lines | exact discrete Voronoi (auxiliary grid, $n=256$) |
-| `case2` | corner layer in the square | $2+1$ | interior, initial plane, four lateral planes | $k$-nearest-neighbour volume estimate, $k=4$ |
+| `case2` | corner layer in the square | $2+1$ | interior, initial plane, four lateral planes | $k$-nearest-neighbour volume estimate, $k=32$ |
 | `case3` | layer whose position moves with time | $2+1$ | same as `case2` | same as `case2` |
 | `case4` | layer near the curved boundary of a non-rectangular domain | $2+1$ | same as `case2` | same as `case2` |
-| `case5` | unknown source recovered from sparse interior sensors | $2+1$ | same as `case2` plus sensor set | same as `case2` |
+| `case5` | unknown source recovered from sparse interior sensors | $2+1$ | same as `case2` plus sensor set | $k$-nearest-neighbour volume estimate, $k=4$ |
 
 `case2` and `case3` share the same solver; they differ only by the command-line
 flag `--case case2` or `--case case3`, and each folder carries its own copy so

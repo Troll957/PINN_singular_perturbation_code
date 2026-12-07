@@ -142,6 +142,14 @@ class CornerLayer2D(NDProblem):
     dim = 2
     name = "corner2d"
 
+    def inside_layer(self, Z, factor: float = 4.0) -> np.ndarray:
+        r"""角层的判据：落在 $x_1=0$ 或 $x_2=0$ 任一面上的层带内。
+
+        基类只检查 $x_1$，对角层会漏掉 $x_2$ 那一面。
+        """
+        Z = np.asarray(Z)
+        return np.minimum(Z[:, 0], Z[:, 1]) <= factor * self.sqrt_eps
+
     def convection(self, Z):
         xp = _xp(Z)
         x, y = Z[:, 0:1], Z[:, 1:2]
@@ -305,6 +313,24 @@ def make_problem_nd(name: str, eps: float, T: float = 1.0) -> NDProblem:
 # ======================================================================
 # 2. k 近邻求积权重
 # ======================================================================
+
+
+def _apply_weight_power(V, power, measure):
+    r"""Turn volume weights into $\omega_i \propto |V_i|^{p}$, normalised to $\sum_i\omega_i=\text{measure}$.
+
+    ``power=1`` returns ``V`` unchanged and ``power=0`` returns the uniform
+    weights ``measure/N``, which is the arithmetic mean.  The normalisation keeps
+    the loss scale comparable across ``p``, so the penalty parameters are
+    calibrated identically.
+    """
+    p = float(power)
+    if p == 1.0:
+        return V
+    W = np.power(np.maximum(V, 1e-300), p)
+    tot = W.sum()
+    if not np.isfinite(tot) or tot <= 0:
+        return V
+    return W * (measure / tot)
 
 
 def knn_quadrature_weights(coords: np.ndarray, measure: float,
@@ -657,6 +683,7 @@ class NDConfig:
     add_ic_per_round: int = 16
     add_bc_per_round: int = 8        # 每个面
     # 权重
+    weight_power: float = 1.0     # w_i ∝ |V_i|^power; 1=volume weight, 0=arithmetic mean
     weighting: str = "knn"           # knn | mean
     knn_neighbors: int = 4
     volume_method: str = "knn"       # 'knn' (球估计) | 'voronoi' (精确胞体积)
@@ -773,12 +800,14 @@ class AdaptivePINNND:
             hi = [1.0] * (d - 1) + [self.cfg.T]
         if self.cfg.volume_method == "voronoi":
             try:
-                return voronoi_quadrature_weights(coords, measure, hi=hi,
-                                                  lo=np.zeros(len(hi)))
+                V = voronoi_quadrature_weights(coords, measure, hi=hi,
+                                               lo=np.zeros(len(hi)))
+                return _apply_weight_power(V, self.cfg.weight_power, measure)
             except ImportError:
                 pass                          # 没有 scipy 就退回 kNN
-        return knn_quadrature_weights(coords, measure,
-                                      n_neighbors=self.cfg.knn_neighbors)
+        V = knn_quadrature_weights(coords, measure,
+                                   n_neighbors=self.cfg.knn_neighbors)
+        return _apply_weight_power(V, self.cfg.weight_power, measure)
 
     def _tensors(self) -> Dict:
         dev, cfg = self.device, self.cfg

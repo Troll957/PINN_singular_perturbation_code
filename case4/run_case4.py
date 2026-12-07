@@ -146,7 +146,7 @@ def cfg_of(eps, a, strategy="residual"):
                          pool_band_frac=a.pool_band_frac, pool_band=a.pool_band,
                          add_ic_per_round=a.add_ic,
                          add_bc_per_round=a.add_bc, weighting="knn",
-                         knn_neighbors=4, lr=2e-3, lr_schedule="cosine",
+                         knn_neighbors=a.knn, lr=2e-3, lr_schedule="cosine",
                          lr_gamma=0.9, weight_mode="init", seed=a.seed,
                          device=a.device, verbose=False,
                          eval_n=a.eval_n, eval_nt=a.eval_nt)
@@ -172,6 +172,8 @@ def main():
     ap.add_argument("--b-scale", type=float, default=1.0,
                     help="对流强度 b=b_scale*(x,y)；0.3 时 |b·n|·diam≈1，"
                          "层相对宽度与 Case 1/2 可比")
+    ap.add_argument("--knn", type=int, default=4,
+                    help="近邻数；论文用 32")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--outdir", default="runs")
@@ -207,11 +209,15 @@ def main():
             fe = s.final_eval
             frac = float(np.mean(s.problem.inside_layer(s.points.interior)))
             tag = f"case4_{variant}_eps{eps:.0e}"
+            X1, X2, ue_, up_, err_ = _masked_field(s, 0.25)
             np.savez_compressed(
                 os.path.join(a.outdir, tag + ".npz"),
                 points=s.points.interior, bc=s.points.bc,
+                X1=X1, X2=X2, ue=ue_, up=up_, err=err_,
                 hist=np.array([(h["N"], h["rel_l2"], h["max_grid"], h["frac_layer"])
                                for h in s.history]))
+            torch.save(s.model.state_dict(),
+                       os.path.join(a.outdir, tag + "_model.pt"))
             fig_solution(s, eps, os.path.join(a.outdir, tag + "_sol.pdf"))
             fig_points(s, eps, os.path.join(a.outdir, tag + "_pts.pdf"))
             row = dict(case="case4", eps=eps, variant=variant,
@@ -224,7 +230,7 @@ def main():
                                    n_ic0=a.n_ic0, n_bc0=a.n_bc0,
                                    add_ic=a.add_ic, add_bc=a.add_bc,
                                    pool_mode=a.pool_mode, b_scale=a.b_scale,
-                                   knn_neighbors=4, seed=a.seed))
+                                   knn_neighbors=a.knn, seed=a.seed))
             rows.append(row)
             print(f"{eps:8.0e} {variant:>9} {row['N']:7d} {row['n_int']:7d} "
                   f"{row['rel_l2']:11.3e} {row['max_grid']:11.3e} "

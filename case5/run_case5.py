@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--true-rho", type=float, default=0.08)
 
     g = p.add_argument_group("initial guess")
+    g.add_argument("--knn", type=int, default=4,
+                    help="近邻数；论文用 32")
     g.add_argument("--init-A", type=float, default=1.5)
     g.add_argument("--init-s0", type=float, default=0.35)
     g.add_argument("--init-v", type=float, default=0.40)
@@ -159,6 +161,7 @@ def cfg_from_args(a) -> Case5Config:
         n_int0=a.n_int0, n_ic0=a.n_ic0, n_bc0=a.n_bc0,
         rounds=a.rounds, epochs_per_round=a.epochs, add_per_round=a.add,
         strategy=a.strategy, candidate_pool=a.pool, weighting=a.weighting,
+        knn_neighbors=a.knn,
         n_sensors=n_sensors, n_times=n_times, noise=a.noise,
         sensor_mode=sensor_mode, slab=slab, x_span=x_span, y_span=y_span,
         wall_layer=a.wall_layer, yc=a.yc, rho_y=a.rho_y,
